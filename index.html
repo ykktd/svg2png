@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SVG to PNG Converter</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .checkerboard {
+            background-image: 
+                linear-gradient(45deg, #e5e7eb 25%, transparent 25%), 
+                linear-gradient(-45deg, #e5e7eb 25%, transparent 25%), 
+                linear-gradient(45deg, transparent 75%, #e5e7eb 75%), 
+                linear-gradient(-45deg, transparent 75%, #e5e7eb 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+            background-color: white;
+        }
+        /* ドラッグ＆ドロップ時のスタイル */
+        .drag-over {
+            border-color: #3b82f6 !important;
+            background-color: #eff6ff !important;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans min-h-screen p-6">
+    <div class="max-w-4xl mx-auto space-y-6">
+        
+        <!-- ヘッダー -->
+        <header class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+            <h1 class="text-2xl font-bold text-gray-900 flex items-center gap-2">
+                <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                SVG to PNG Converter
+            </h1>
+            <p class="text-gray-500 mt-2 text-sm">
+                SVGファイルを背景透過のまま高解像度PNGに変換します。GitHub Pages等でホスティングすることで完全に動作します。
+            </p>
+        </header>
+
+        <!-- エラーメッセージ領域 -->
+        <div id="error-container" class="hidden bg-red-50 border-l-4 border-red-500 p-4 rounded-r-xl flex items-start gap-3">
+            <svg class="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            <p id="error-text" class="text-sm text-red-800 leading-relaxed"></p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- 左カラム：操作パネル -->
+            <div class="lg:col-span-1 space-y-6">
+                
+                <!-- ファイル未選択時：アップロードエリア -->
+                <div id="upload-area" class="border-2 border-dashed border-gray-300 bg-white hover:border-gray-400 rounded-2xl p-8 flex flex-col items-center justify-center text-center transition-colors">
+                    <svg class="w-12 h-12 mb-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+                    <h3 class="text-sm font-semibold text-gray-700 mb-1">SVGをドロップして読み込み</h3>
+                    <p class="text-xs text-gray-500 mb-4">または、以下のボタンから選択</p>
+                    <input type="file" id="file-input" accept=".svg, image/svg+xml" class="hidden">
+                    <label for="file-input" class="px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors shadow-sm cursor-pointer inline-block text-gray-700">
+                        ファイルを選択
+                    </label>
+                </div>
+
+                <!-- ファイル選択済時：設定パネル -->
+                <div id="settings-area" class="hidden bg-white p-5 rounded-2xl shadow-sm border border-gray-100 relative">
+                    <button id="clear-btn" class="absolute top-3 right-3 text-gray-400 hover:text-red-500 transition-colors" title="ファイルをクリア">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    </button>
+                    
+                    <div class="flex items-center gap-3 mb-4">
+                        <svg class="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        <div class="overflow-hidden">
+                            <p id="file-name" class="text-sm font-semibold truncate text-gray-800"></p>
+                            <p id="base-size-info" class="text-xs text-gray-500"></p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4 pt-4 border-t border-gray-100">
+                        <div class="flex items-center gap-2 text-sm font-semibold text-gray-700">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                            出力解像度 (スケール)
+                        </div>
+                        <div class="grid grid-cols-4 gap-2" id="scale-buttons">
+                            <!-- JSで生成 -->
+                        </div>
+                        <p id="output-size-info" class="text-xs text-gray-500"></p>
+                    </div>
+
+                    <button id="convert-btn" class="w-full mt-6 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white font-medium py-3 px-4 rounded-xl shadow-sm transition-colors flex items-center justify-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                        PNGとしてダウンロード
+                    </button>
+                </div>
+            </div>
+
+            <!-- 右カラム：プレビュー -->
+            <div class="lg:col-span-2">
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col h-full min-h-[400px]">
+                    <div class="p-4 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
+                        <h2 class="text-sm font-semibold text-gray-700">プレビュー</h2>
+                    </div>
+                    <div class="flex-1 p-6 flex flex-col items-center justify-center overflow-auto relative checkerboard" id="preview-container">
+                        <p id="preview-placeholder" class="text-sm text-gray-500 bg-white/80 px-4 py-2 rounded-lg backdrop-blur-sm">
+                            SVGファイルを選択するとここに表示されます
+                        </p>
+                        <div id="svg-preview" class="hidden max-w-full max-h-full flex items-center justify-center shadow-lg" style="max-height: 600px;">
+                            <!-- SVGの内容がここに挿入される -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // 状態管理
+        let currentFile = null;
+        let currentSvgContent = '';
+        let baseSize = { width: 0, height: 0 };
+        let currentScale = 1;
+
+        // DOM要素
+        const ui = {
+            uploadArea: document.getElementById('upload-area'),
+            settingsArea: document.getElementById('settings-area'),
+            fileInput: document.getElementById('file-input'),
+            clearBtn: document.getElementById('clear-btn'),
+            fileName: document.getElementById('file-name'),
+            baseSizeInfo: document.getElementById('base-size-info'),
+            scaleButtonsContainer: document.getElementById('scale-buttons'),
+            outputSizeInfo: document.getElementById('output-size-info'),
+            convertBtn: document.getElementById('convert-btn'),
+            previewPlaceholder: document.getElementById('preview-placeholder'),
+            svgPreview: document.getElementById('svg-preview'),
+            errorContainer: document.getElementById('error-container'),
+            errorText: document.getElementById('error-text')
+        };
+
+        // スケールボタンの初期化
+        const scales = [1, 2, 4, 8];
+        scales.forEach(s => {
+            const btn = document.createElement('button');
+            btn.textContent = `${s}x`;
+            btn.className = `py-2 text-sm font-medium rounded-lg border transition-all scale-btn`;
+            btn.dataset.scale = s;
+            btn.onclick = () => setScale(s);
+            ui.scaleButtonsContainer.appendChild(btn);
+        });
+
+        function updateScaleUI() {
+            document.querySelectorAll('.scale-btn').forEach(btn => {
+                const s = parseInt(btn.dataset.scale);
+                if (s === currentScale) {
+                    btn.className = 'py-2 text-sm font-medium rounded-lg border transition-all scale-btn bg-blue-50 border-blue-600 text-blue-700';
+                } else {
+                    btn.className = 'py-2 text-sm font-medium rounded-lg border transition-all scale-btn bg-white border-gray-200 text-gray-600 hover:border-gray-300';
+                }
+            });
+            ui.outputSizeInfo.textContent = `出力予定: ${Math.round(baseSize.width * currentScale)} × ${Math.round(baseSize.height * currentScale)} px`;
+        }
+
+        function setScale(scale) {
+            currentScale = scale;
+            updateScaleUI();
+        }
+
+        function showError(message) {
+            ui.errorText.textContent = message;
+            ui.errorContainer.classList.remove('hidden');
+        }
+
+        function hideError() {
+            ui.errorContainer.classList.add('hidden');
+        }
+
+        function clearFile() {
+            currentFile = null;
+            currentSvgContent = '';
+            baseSize = { width: 0, height: 0 };
+            ui.fileInput.value = '';
+            
+            ui.uploadArea.classList.remove('hidden');
+            ui.settingsArea.classList.add('hidden');
+            ui.previewPlaceholder.classList.remove('hidden');
+            ui.svgPreview.classList.add('hidden');
+            ui.svgPreview.innerHTML = '';
+            hideError();
+        }
+
+        function processFile(file) {
+            hideError();
+            if (!file) return;
+
+            if (file.type !== 'image/svg+xml' && !file.name.toLowerCase().endsWith('.svg')) {
+                showError('SVGファイルを選択してください。');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const content = e.target.result;
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(content, "image/svg+xml");
+                    
+                    const parserError = doc.querySelector('parsererror');
+                    if (parserError) throw new Error('コードに致命的な構文エラーが含まれています。');
+
+                    const svgEl = doc.documentElement;
+                    if (svgEl.tagName.toLowerCase() !== 'svg') throw new Error('有効なSVGフォーマットではありません。');
+
+                    // xmlnsの自動補完 (致命的エラー防止)
+                    if (!svgEl.getAttribute('xmlns')) {
+                        svgEl.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+                    }
+
+                    // サイズの推測
+                    let width = parseFloat(svgEl.getAttribute('width'));
+                    let height = parseFloat(svgEl.getAttribute('height'));
+                    const viewBox = svgEl.getAttribute('viewBox');
+
+                    if ((!width || !height) && viewBox) {
+                        const parts = viewBox.trim().split(/\s+|,/);
+                        if (parts.length >= 4) {
+                            width = parseFloat(parts[2]);
+                            height = parseFloat(parts[3]);
+                        }
+                    }
+
+                    if (!width || !height) {
+                        width = 500; height = 500;
+                        svgEl.setAttribute('width', '500');
+                        svgEl.setAttribute('height', '500');
+                    }
+
+                    baseSize = { width, height };
+                    currentFile = file;
+                    
+                    const serializer = new XMLSerializer();
+                    currentSvgContent = serializer.serializeToString(doc);
+
+                    // UI更新
+                    ui.fileName.textContent = file.name;
+                    ui.baseSizeInfo.textContent = `基本サイズ: ${Math.round(width)} × ${Math.round(height)} px`;
+                    
+                    ui.svgPreview.innerHTML = currentSvgContent;
+                    ui.svgPreview.style.width = `${width}px`;
+                    ui.svgPreview.style.height = `${height}px`;
+                    
+                    ui.uploadArea.classList.add('hidden');
+                    ui.settingsArea.classList.remove('hidden');
+                    ui.previewPlaceholder.classList.add('hidden');
+                    ui.svgPreview.classList.remove('hidden');
+                    
+                    setScale(currentScale); // UIをリフレッシュ
+
+                } catch (err) {
+                    showError('SVGファイルの解析に失敗しました: ' + err.message);
+                }
+            };
+            reader.onerror = () => showError('ファイルの読み込み中にエラーが発生しました。');
+            reader.readAsText(file);
+        }
+
+        // イベントリスナー
+        ui.fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) processFile(e.target.files[0]);
+        });
+
+        ui.clearBtn.addEventListener('click', clearFile);
+
+        // ドラッグ＆ドロップ
+        ui.uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            ui.uploadArea.classList.add('drag-over');
+        });
+        ui.uploadArea.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            ui.uploadArea.classList.remove('drag-over');
+        });
+        ui.uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            ui.uploadArea.classList.remove('drag-over');
+            if (e.dataTransfer.files.length > 0) processFile(e.dataTransfer.files[0]);
+        });
+
+        // 変換とダウンロード（本番環境用ロジック）
+        ui.convertBtn.addEventListener('click', () => {
+            if (!currentSvgContent) return;
+            
+            const btnOriginalText = ui.convertBtn.innerHTML;
+            ui.convertBtn.disabled = true;
+            ui.convertBtn.innerHTML = '<span class="flex items-center gap-2"><div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>処理中...</span>';
+            hideError();
+
+            const img = new Image();
+            const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(currentSvgContent)}`;
+
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                canvas.width = baseSize.width * currentScale;
+                canvas.height = baseSize.height * currentScale;
+                const ctx = canvas.getContext('2d');
+                
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                try {
+                    // GitHub Pages等、通常のブラウザ環境であれば正常に自動ダウンロードされる
+                    canvas.toBlob((blob) => {
+                        if (!blob) throw new Error('Blobの生成に失敗');
+                        
+                        const downloadUrl = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = downloadUrl;
+                        a.download = currentFile.name.replace(/\.svg$/i, '') + `_x${currentScale}.png`;
+                        document.body.appendChild(a);
+                        
+                        // サンドボックス(プレビュー環境)ではここでエラーになるが、GitHub Pagesなら成功する
+                        a.click();
+                        
+                        document.body.removeChild(a);
+                        URL.revokeObjectURL(downloadUrl);
+                        
+                        resetBtn();
+                    }, 'image/png');
+                } catch (e) {
+                    showError('画像の生成に失敗しました。現在のブラウザ環境（プレビュー等）のセキュリティ制限の可能性があります。');
+                    resetBtn();
+                }
+            };
+
+            img.onerror = () => {
+                showError('SVGの描画に失敗しました。');
+                resetBtn();
+            };
+
+            img.src = url;
+
+            function resetBtn() {
+                ui.convertBtn.disabled = false;
+                ui.convertBtn.innerHTML = btnOriginalText;
+            }
+        });
+
+        // 初期化
+        setScale(1);
+    </script>
+</body>
+</html>
